@@ -14,6 +14,7 @@ inline const char* tr(const char* english) {
         {"AI sensitivity", "AI 靈敏度"},
         {"AUDIO", "監聽"},
         {"About", "關於"},
+        {"No stable release is currently available.", "目前尚無正式穩定版本可供更新。"},
         {"Account", "帳號"},
         {"Actions", "操作"},
         {"Active from", "開始時間"},

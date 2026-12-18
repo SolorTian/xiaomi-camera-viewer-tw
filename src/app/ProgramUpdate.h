@@ -11,7 +11,7 @@ namespace xv {
 class ProgramUpdate {
 public:
     enum class State {
-        Idle, Checking, Available, UpToDate, Downloading, Ready, Installing, Cancelled, Failed,
+        Idle, Checking, Available, UpToDate, NoRelease, Downloading, Ready, Installing, Cancelled, Failed,
     };
 
     struct Status {

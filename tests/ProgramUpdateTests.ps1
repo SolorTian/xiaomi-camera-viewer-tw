@@ -158,6 +158,7 @@ $CurrentVersion = $TestVersion
 $Architecture = 'x64'
 $ParentProcessId = $TestParent
 function Get-UpdateRelease {
+    if ($TestVersion -eq "0.0.0") { return $null }
     return [pscustomobject]@{ Version = '9.8.7'; Changelog = "Release notes`n- A real change"; Size = 100 }
 }
 function Save-UpdateArchive($Release, [string]$Path) {
@@ -181,7 +182,7 @@ function Test-UpdatePayload {}
 Invoke-ProgramUpdate
 '@
     $powershell = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
-    foreach ($scenario in @('up-to-date', 'decline', 'cancel-download', 'cancel-ready', 'prepared')) {
+    foreach ($scenario in @('no-release', 'up-to-date', 'decline', 'cancel-download', 'cancel-ready', 'prepared')) {
         $run = Join-Path $testRoot ("XiaomiViewer-update-{" + [guid]::NewGuid().ToString() + '}')
         [IO.Directory]::CreateDirectory($run) | Out-Null
         Copy-Item -LiteralPath $HelperScript -Destination (Join-Path $run 'update-program.ps1')
@@ -192,11 +193,18 @@ Invoke-ProgramUpdate
         [IO.File]::WriteAllText((Join-Path $app 'a.dll'), 'original')
         [IO.File]::WriteAllText((Join-Path $app 'unrelated.txt'), 'keep')
         $parentId = $PID
-        $testVersion = if ($scenario -eq 'up-to-date') { '9.8.7' } else { '0.7.1' }
+        $testVersion = if ($scenario -eq 'no-release') { '0.0.0' } elseif ($scenario -eq 'up-to-date') { '9.8.7' } else { '0.7.1' }
         $child = Start-Process $powershell -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$wrapper`" -TestTarget `"$app`" -TestParent $parentId -TestVersion $testVersion" `
             -RedirectStandardError "$run-error.log" -PassThru -WindowStyle Hidden
         $null = $child.Handle
         $processes.Add($child)
+        if ($scenario -eq 'no-release') {
+            $status = Wait-Status $run 'no_release' $child
+            Assert ($status.step -eq 'No stable release is currently available.') 'Missing release status incorrectly reported.'
+            Assert ($child.WaitForExit(20000) -and $child.ExitCode -eq 0) 'Missing release check did not finish.'
+            Assert (-not [IO.File]::Exists((Join-Path $run 'download.started'))) 'Missing release check downloaded a package.'
+            continue
+        }
         if ($scenario -eq 'up-to-date') {
             $null = Wait-Status $run 'up_to_date' $child
             Assert ($child.WaitForExit(20000) -and $child.ExitCode -eq 0) 'Up-to-date check did not finish.'

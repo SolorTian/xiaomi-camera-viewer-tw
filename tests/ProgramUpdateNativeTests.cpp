@@ -48,7 +48,8 @@ int wmain() {
             std::this_thread::sleep_for(std::chrono::milliseconds(20));
         }
         require(!update.busy(), "the packaged update helper did not finish");
-        if (update.status().state != xv::ProgramUpdate::State::UpToDate) {
+        if (update.status().state != xv::ProgramUpdate::State::UpToDate &&
+            update.status().state != xv::ProgramUpdate::State::NoRelease) {
             throw std::runtime_error("native update check failed: " + update.status().error);
         }
         std::cout << "Native ProgramUpdate launch, status polling and GitHub check passed\n";

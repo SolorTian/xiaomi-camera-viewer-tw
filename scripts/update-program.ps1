@@ -26,9 +26,15 @@ function ConvertTo-UpdateVersion([string]$Text) {
 }
 
 function Get-UpdateRelease([string]$TargetArchitecture) {
-    $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/SolorTian/xiaomi-camera-viewer-tw/releases/latest' `
-        -Headers @{ Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' } `
-        -UserAgent 'XiaomiViewer-Update' -TimeoutSec 30
+    try {
+        $release = Invoke-RestMethod -Uri 'https://api.github.com/repos/SolorTian/xiaomi-camera-viewer-tw/releases/latest' `
+            -Headers @{ Accept = 'application/vnd.github+json'; 'X-GitHub-Api-Version' = '2022-11-28' } `
+            -UserAgent 'XiaomiViewer-Update' -TimeoutSec 30
+    } catch {
+        # A newly created public repository can have no stable release yet.
+        if ($_.Exception.Response -and [int]$_.Exception.Response.StatusCode -eq 404) { return $null }
+        throw
+    }
     if ($release.draft -ne $false -or $release.prerelease -ne $false) {
         throw 'GitHub did not return a stable published release.'
     }
@@ -240,6 +246,10 @@ function Invoke-ProgramUpdate {
         $current = ConvertTo-UpdateVersion $CurrentVersion
         $release = Get-UpdateRelease $Architecture
         Test-UpdateCancellation
+        if ($null -eq $release) {
+            Write-UpdateStatus 'no_release' 'No stable release is currently available.'
+            return
+        }
         $script:UpdateStatus.version = $release.Version
         $script:UpdateStatus.changelog = $release.Changelog
         $script:UpdateStatus.total = $release.Size

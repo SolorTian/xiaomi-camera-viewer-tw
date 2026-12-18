@@ -248,7 +248,8 @@ void ProgramUpdate::readStatus() {
         const auto state = value.at("state").get<std::string>();
         static constexpr std::array states{
             std::pair{"checking", State::Checking}, std::pair{"available", State::Available},
-            std::pair{"up_to_date", State::UpToDate}, std::pair{"downloading", State::Downloading},
+            std::pair{"up_to_date", State::UpToDate}, std::pair{"no_release", State::NoRelease},
+            std::pair{"downloading", State::Downloading},
             std::pair{"ready", State::Ready}, std::pair{"installing", State::Installing},
             std::pair{"cancelled", State::Cancelled}, std::pair{"failed", State::Failed},
         };
@@ -326,7 +327,7 @@ void ProgramUpdate::poll() {
         status_.step = "Update cancelled; no application files were changed";
     }
     if (status_.state != State::Failed && status_.state != State::Cancelled &&
-        (exitCode != 0 || status_.state != State::UpToDate)) {
+        (exitCode != 0 || (status_.state != State::UpToDate && status_.state != State::NoRelease))) {
         fail(std::format("The update helper exited unexpectedly (exit code {}).", exitCode));
     }
     cleanUp();

@@ -672,7 +672,7 @@ void drawProgramUpdateDialog(App& app, bool& open) {
             ImGui::TextWrapped("%s", status.error.c_str());
             ImGui::PopStyleColor();
         } else {
-            ImGui::TextWrapped("%s", status.step.c_str());
+            ImGui::TextWrapped("%s", i18n::tr(status.step.c_str()));
         }
         if (ImGui::Button(i18n::tr("Close"))) {
             open = false;
