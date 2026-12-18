@@ -158,7 +158,8 @@ if (Test-Path (Join-Path $FFmpegDir 'include\libavcodec\avcodec.h')) {
             $FFmpegSha256 = $Matches[1]
         }
         $zip = Join-Path $env:TEMP $name
-        Invoke-WebRequest $asset.browser_download_url -OutFile $zip
+        $FFmpegUrl = $asset.browser_download_url
+        Invoke-WebRequest $FFmpegUrl -OutFile $zip
     }
     Assert-Sha256 $zip $FFmpegSha256
 
@@ -179,6 +180,7 @@ if (Test-Path (Join-Path $FFmpegDir 'include\libavcodec\avcodec.h')) {
     }
 
     Remove-Item -Recurse -Force $staging
+    Set-Content -Path (Join-Path $FFmpegDir 'asset-provenance.txt') -Value "Asset: $FFmpegUrl`nSHA256: $FFmpegSha256" -Encoding utf8
     Remove-Item -Force $zip
 }
 

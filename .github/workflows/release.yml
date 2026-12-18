@@ -1,13 +1,13 @@
-name: Build release candidate (draft only)
+name: Publish Windows x64 preview
 
 on:
   push:
-    tags: ['v*']
-  # A dispatch run builds, tests and packages without creating a release.
+    branches: [main]
+    paths: ['release-notes/0.7.13.md']
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
@@ -16,9 +16,6 @@ concurrency:
 defaults:
   run:
     shell: pwsh
-
-env:
-  RELEASING: ${{ startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   release:
@@ -81,20 +78,6 @@ jobs:
           Add-Content -Path $env:GITHUB_OUTPUT -Value "version=$version" -Encoding utf8
           Write-Host "project version $version"
 
-      # The archive folders, version resource and release title all come from
-      # CMakeLists.txt, so a tag that disagrees with it could publish a release
-      # full of files that identify themselves as another version.
-      - name: Check the tag matches the project version
-        if: env.RELEASING == 'true'
-        env:
-          TAG: ${{ github.ref_name }}
-          EXPECTED: v${{ steps.version.outputs.version }}
-        run: |
-          if ($env:TAG -ne $env:EXPECTED) {
-            throw "Tag $env:TAG does not match the project version ($env:EXPECTED). Bump the version in CMakeLists.txt or retag."
-          }
-          Write-Host "tag $env:TAG matches the project version"
-
       - name: Build
         run: .\scripts\build.ps1 -Architecture $env:TARGET_ARCHITECTURE -Configuration RelWithDebInfo -Jobs 4
         env:
@@ -127,18 +110,42 @@ jobs:
         env:
           TARGET_ARCHITECTURE: ${{ matrix.architecture }}
 
+      - name: Record FFmpeg source and build provenance
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ffmpeg = Join-Path $PWD 'third_party/ffmpeg/x64/bin/ffmpeg.exe'
+          if (-not (Test-Path $ffmpeg)) { throw 'FFmpeg executable unavailable for source identification.' }
+          $versionInfo = (& $ffmpeg -version | Out-String).Trim()
+          if ($LASTEXITCODE -ne 0) { throw 'FFmpeg version query failed.' }
+          $first = ($versionInfo -split [Environment]::NewLine)[0]
+          if ($first -match '-g([0-9a-fA-F]{7,40})') { $ref = $Matches[1] }
+          elseif ($first -match '^ffmpeg version (n?\d+\.\d+(?:\.\d+)?)(?:\s|$)') { $ref = $Matches[1]; if (-not $ref.StartsWith('n')) { $ref = "n$ref" } }
+          else { throw "Unable to identify exact FFmpeg source revision: $first" }
+          $sha = gh api "repos/FFmpeg/FFmpeg/commits/$ref" --jq .sha
+          if ($LASTEXITCODE -ne 0 -or $sha -notmatch '^[a-f0-9]{40}$') { throw 'Cannot resolve corresponding FFmpeg source.' }
+          $sourceUrl = "https://github.com/FFmpeg/FFmpeg/archive/$sha.tar.gz"
+          Invoke-WebRequest -Uri $sourceUrl -OutFile 'dist/FFmpeg-corresponding-source.tar.gz'
+          $config = "FFmpeg source revision: $sha`nSource: $sourceUrl`nPublisher build scripts: https://github.com/FFmpeg-Builds/FFmpeg-Builds`n`n$versionInfo"
+          if (Test-Path 'third_party/ffmpeg/x64/asset-provenance.txt') { $config += "`n`n" + (Get-Content 'third_party/ffmpeg/x64/asset-provenance.txt' -Raw) }
+          Set-Content -Path 'dist/FFmpeg-build-info.txt' -Value $config -Encoding utf8
+          Get-ChildItem 'dist/XiaomiViewer-win-x64.zip','dist/FFmpeg-corresponding-source.tar.gz' | ForEach-Object { $h = Get-FileHash $_.FullName -Algorithm SHA256; "$($h.Hash.ToLowerInvariant())  $($_.Name)" } | Set-Content 'dist/SHA256SUMS.txt' -Encoding ascii
+
       - name: Upload the release archives
         uses: actions/upload-artifact@v7
         with:
           name: XiaomiViewer-${{ steps.version.outputs.version }}-win-${{ matrix.architecture }}
-          path: dist/XiaomiViewer-win-${{ matrix.architecture }}*.zip
+          path: |
+            dist/XiaomiViewer-win-${{ matrix.architecture }}*.zip
+            dist/FFmpeg-corresponding-source.tar.gz
+            dist/FFmpeg-build-info.txt
+            dist/SHA256SUMS.txt
           if-no-files-found: error
 
-  # One publisher job owns the release so the two matrix legs cannot race while
-  # attaching their archives.
   publish:
-    if: startsWith(github.ref, 'refs/tags/v')
     needs: release
+    permissions:
+      contents: write
     runs-on: windows-2025
     steps:
       - uses: actions/checkout@v7
@@ -159,12 +166,15 @@ jobs:
       - name: Create the release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.ref_name }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          $tag = "v$env:VERSION"
           $assets = @(
             'XiaomiViewer-win-x64.zip',
-            'XiaomiViewer-win-x64-symbols.zip'
+            'XiaomiViewer-win-x64-symbols.zip',
+            'FFmpeg-corresponding-source.tar.gz',
+            'FFmpeg-build-info.txt',
+            'SHA256SUMS.txt'
           )
           foreach ($asset in $assets) {
             if (-not (Test-Path -LiteralPath "dist/$asset")) { throw "Missing release archive $asset" }
@@ -175,15 +185,20 @@ jobs:
           }
           $changelog = Get-Content -LiteralPath $notesFile -Raw
           $notes = $changelog.TrimEnd() + "`n`n## Downloads`n`n" + (($assets | ForEach-Object {
-            "- [$_]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/$env:TAG/$_)"
+            "- [$_]($env:GITHUB_SERVER_URL/$env:GITHUB_REPOSITORY/releases/download/$tag/$_)"
           }) -join "`n")
-          gh release create $env:TAG `
-            --title "Xiaomi Camera Viewer TW $env:VERSION (candidate)" `
+          $existing = gh release list --limit 100 --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect existing releases.' }
+          if ($existing -contains $tag) { throw "Release $tag already exists; refusing to overwrite it." }
+          gh release create $tag `
+            --target $env:GITHUB_SHA `
+            --title "Xiaomi Camera Viewer TW $env:VERSION | 台灣雙語版" `
             --notes $notes `
-            --draft
+            --prerelease --draft
           if ($LASTEXITCODE -ne 0) { throw 'Could not create the draft release' }
           foreach ($asset in $assets) {
-            gh release upload $env:TAG "dist/$asset"
+            gh release upload $tag "dist/$asset"
             if ($LASTEXITCODE -ne 0) { throw "Could not upload $asset" }
           }
-          Write-Host 'Draft saved. Verify Windows hardware, privacy and corresponding third-party source/licensing before publishing manually.'
+          gh release edit $tag --draft=false --prerelease
+          if ($LASTEXITCODE -ne 0) { throw 'Could not publish the preview release.' }
