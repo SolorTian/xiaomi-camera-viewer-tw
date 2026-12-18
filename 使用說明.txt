@@ -1,0 +1,3 @@
+Xiaomi Camera Viewer TW — 繁體中文 / English
+請參照 README.md 的完整中英文說明。這是完整原始碼，不是已編譯執行檔。
+See README.md for bilingual build instructions. This is full source, not a compiled executable.
