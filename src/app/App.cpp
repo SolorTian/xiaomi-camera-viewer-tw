@@ -1294,15 +1294,19 @@ void App::drawMenuBar() {
                 for (size_t i = 0; i < config_.cameras.size(); ++i) {
                     const CameraConfig& camera = config_.cameras[i];
                     const bool supported = sdPlaybackSupported(camera);
+                    // Two cameras can share a name, and a label alone would
+                    // give their items one ID.
+                    ImGui::PushID(static_cast<int>(i));
                     if (ImGui::MenuItem(camera.label().c_str(), nullptr, false, supported)) {
                         openSdPlayback(i);
                     }
                     if (!supported) {
                         ImGui::SetItemTooltip(
                             i18n::tr("This model's card has not been worked out yet. Only the "
-                            "CW400, C400, C301, C701, CW500 and global CW300 answer the requests "
+                            "CW400, C400, C301, C701, CW500, global CW300 and 2K Pro PTZ answer the requests "
                             "this build sends."));
                     }
+                    ImGui::PopID();
                 }
                 ImGui::EndMenu();
             }

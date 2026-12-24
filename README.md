@@ -30,9 +30,10 @@ A native Windows viewer for Xiaomi smart cameras, with Taiwan-region sign-in and
 | CW300（全球版） | ✓ | ✓ |
 | C500 Dual | ✓ | — |
 | C701 Pro | ✓ | — |
+| 雲台版 2K Pro（chuangmi.camera.021a04） | ✓ | ✓ |
 | CW501D、CW700S | 測試支援 | 依機型 |
 
-> 雲台、變焦、雙鏡頭、音訊與設定選項依機型及韌體而異。C701 Pro 雲台控制目前為實驗性功能。CW500 第二鏡頭回放需等待片段下載。
+> 雲台、變焦、雙鏡頭、音訊與設定選項依機型及韌體而異。C701 Pro 雲台控制目前為實驗性功能。CW500 第二鏡頭回放需等待片段下載。雲台版 2K Pro 支援片段內任意秒數定位、暫停、1x／4x／16x 倍速及事件類型標示。
 
 ### 下載與使用
 
@@ -46,7 +47,7 @@ A native Windows viewer for Xiaomi smart cameras, with Taiwan-region sign-in and
 ### 使用須知
 
 - 電腦與攝影機須位於同一區域網路／子網路；目前不提供異地遠端監看、雙向語音對講及雲端錄影回放。
-- 記憶卡回放以片段為單位，不能在片段內任意跳轉。舊款 TUTK 傳輸協議或不同韌體可能不完全相容。
+- 記憶卡回放以片段為單位，多數機型不能在片段內任意跳轉（雲台版 2K Pro 除外）。舊款 TUTK 傳輸協議或不同韌體可能不完全相容。
 - Windows x64 預覽版已通過自動編譯及測試，實際功能仍依攝影機而異；部分技術訊息保留英文。程式尚未數位簽署。
 
 ### 隱私與安全
@@ -76,9 +77,10 @@ A native Windows viewer for Xiaomi smart cameras, with Taiwan-region sign-in and
 | CW300 (Global) | ✓ | ✓ |
 | C500 Dual | ✓ | — |
 | C701 Pro | ✓ | — |
+| 2K Pro PTZ (chuangmi.camera.021a04) | ✓ | ✓ |
 | CW501D, CW700S | Provisional | Model-dependent |
 
-> PTZ, zoom, dual-lens functions, audio and settings vary by model and firmware. C701 Pro PTZ is experimental. CW500 second-lens playback requires a segment download.
+> PTZ, zoom, dual-lens functions, audio and settings vary by model and firmware. C701 Pro PTZ is experimental. CW500 second-lens playback requires a segment download. The 2K Pro PTZ supports in-clip seeking, pause, 1x/4x/16x playback and event-type labels.
 
 ### Download and use
 
@@ -92,7 +94,7 @@ If the newest preview is still being packaged, the tested x64 artifact is availa
 ### Notes
 
 - PC and cameras must share a local network/subnet. Direct remote viewing, two-way talkback and cloud recording playback are not currently available.
-- microSD playback uses clip boundaries rather than arbitrary in-clip seeking. Older TUTK transports and different firmware may affect compatibility.
+- microSD playback uses clip boundaries rather than arbitrary in-clip seeking on most models (the 2K Pro PTZ can seek within a clip). Older TUTK transports and different firmware may affect compatibility.
 - The Windows x64 preview has passed automated builds and tests; device behavior varies. Some technical messages remain in English. The application is unsigned.
 
 ### Privacy
